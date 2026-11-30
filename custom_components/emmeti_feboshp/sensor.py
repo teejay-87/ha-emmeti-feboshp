@@ -14,7 +14,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import FebosHPConfigEntry
-from .const import CONF_NAME, DOMAIN, HP_SENSOR_ENTITIES, SENSOR_ENTITIES
+from .const import CONF_NAME, DOMAIN, GATEWAY_ALARM_KEYS, HP_SENSOR_ENTITIES, SENSOR_ENTITIES
 from .coordinator import FebosHPCoordinator
 from .helpers import log_debug
 
@@ -45,12 +45,13 @@ async def async_setup_entry(
     sensors = []
     for sensor in SENSOR_ENTITIES + HP_SENSOR_ENTITIES:
         sensor_def = cast(dict[str, Any], sensor)
-        if coordinator.api.data.get(sensor_def["key"]) is not None:
+        key = sensor_def["key"]
+        if key in GATEWAY_ALARM_KEYS or coordinator.api.data.get(key) is not None:
             sensors.append(
                 FebosHPSensor(
                     coordinator,
                     sensor_def["name"],
-                    sensor_def["key"],
+                    key,
                     sensor_def["icon"],
                     sensor_def["device_class"],
                     sensor_def["state_class"],
@@ -101,7 +102,7 @@ class FebosHPSensor(CoordinatorEntity[FebosHPCoordinator], SensorEntity):
     @callback
     def _handle_coordinator_update(self) -> None:
         """Fetch new state data for the sensor."""
-        self._state = self._coordinator.api.data[self._key]
+        self._state = self._coordinator.api.data.get(self._key)
         self.async_write_ha_state()
         # write debug log only on first sensor to avoid spamming the log
         if self._key == "rcap":

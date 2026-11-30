@@ -47,6 +47,22 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "alarm_1": { "name": "Allarme esterno 1" },
+      "alarm_2": { "name": "Allarme esterno 2" },
+      "power_alarm": { "name": "Allarme mancata produzione" },
+      "hp_alarm_active": { "name": "PdC allarme attivo" },
+      "hp_alarm_communication": { "name": "PdC mancata comunicazione" },
+      "hp_alarm_outdoor_probe": { "name": "PdC guasto sonda temperatura esterna" },
+      "hp_alarm_water_inlet_probe": { "name": "PdC guasto sonda temperatura ingresso acqua" },
+      "hp_alarm_water_outlet_probe": { "name": "PdC guasto sonda temperatura uscita acqua" },
+      "hp_alarm_dhw_return_probe": { "name": "PdC guasto sonda temperatura sanitaria/ritorno impianto" },
+      "hp_alarm_heat_pump": { "name": "PdC guasto pompa di calore" },
+      "hp_alarm_crono_temperature": { "name": "PdC guasto sonda temperatura CRONO-TH" },
+      "hp_alarm_crono_humidity": { "name": "PdC guasto sonda umidità CRONO-TH" },
+      "hp_alarm_water_too_cold": { "name": "PdC temperatura acqua troppo bassa" },
+      "hp_alarm_water_too_hot": { "name": "PdC temperatura acqua troppo alta" }
+    },
     "climate": {
       "room": {
         "name": "Termostato ambiente",

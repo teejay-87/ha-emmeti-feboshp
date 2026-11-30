@@ -96,6 +96,14 @@ gentle behaviour through an explicit state machine
   aborts, reuse hits, etc.) are exposed as opt-in sensors under the device's Diagnostic
   section so you can watch what the manager is doing without enabling debug logs
 
+### Alarm binary sensors
+
+The FEBOS device exposes two external alarms and a no-production alarm. **Any heat pump alarm**
+turns on for any nonzero SMART alarm code. Ten individual sensors identify the faults shown in
+the FEBOS app, including simultaneous faults. All appear under **Diagnostic** and can trigger
+automations when their state changes to `on`. They use the existing poll and become unavailable
+if their alarm field is missing or invalid, or while polling is paused.
+
 ### Room thermostat
 
 The room thermostat displays and sets the **effective room target** reported by the heat pump.

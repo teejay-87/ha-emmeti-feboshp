@@ -30,7 +30,9 @@ from .helpers import log_debug, log_error, log_info
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.SWITCH, Platform.CLIMATE]
+PLATFORMS: list[Platform] = [
+    Platform.SENSOR, Platform.SWITCH, Platform.CLIMATE, Platform.BINARY_SENSOR,
+]
 
 # The type alias needs to be suffixed with 'ConfigEntry'
 type FebosHPConfigEntry = ConfigEntry[RuntimeData]

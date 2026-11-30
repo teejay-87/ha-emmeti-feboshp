@@ -47,6 +47,22 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "alarm_1": { "name": "External alarm 1" },
+      "alarm_2": { "name": "External alarm 2" },
+      "power_alarm": { "name": "No production alarm" },
+      "hp_alarm_active": { "name": "Any heat pump alarm" },
+      "hp_alarm_communication": { "name": "Heat pump communication failure" },
+      "hp_alarm_outdoor_probe": { "name": "Outdoor temperature probe fault" },
+      "hp_alarm_water_inlet_probe": { "name": "Water inlet temperature probe fault" },
+      "hp_alarm_water_outlet_probe": { "name": "Water outlet temperature probe fault" },
+      "hp_alarm_dhw_return_probe": { "name": "DHW / system return temperature probe fault" },
+      "hp_alarm_heat_pump": { "name": "Heat pump fault" },
+      "hp_alarm_crono_temperature": { "name": "CRONO-TH temperature probe fault" },
+      "hp_alarm_crono_humidity": { "name": "CRONO-TH humidity probe fault" },
+      "hp_alarm_water_too_cold": { "name": "Water temperature too low" },
+      "hp_alarm_water_too_hot": { "name": "Water temperature too high" }
+    },
     "climate": {
       "room": {
         "name": "Room thermostat",

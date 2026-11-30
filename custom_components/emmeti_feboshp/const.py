@@ -12,6 +12,8 @@ from .room import AMBIENT, COMPRESSOR_FREQUENCY, EFFECTIVE, NIGHT, POWER, ROOM_F
 # Base component constants
 NAME = "Emmeti Febos HP integration"
 DOMAIN = "emmeti_feboshp"
+GATEWAY_ALARM_KEYS = ("alarm_1", "alarm_2", "power_alarm")
+SMART_ALARM_CODE = "smart_alarm_code"
 VERSION = "1.3.2-beta.1"
 ATTRIBUTION = "by @teejay-87, based on ha-4noks-elios4you by @alexdelprete"
 ISSUE_URL = "https://github.com/teejay-87/ha-emmeti-feboshp/issues"

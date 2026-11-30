@@ -28,7 +28,7 @@ from .connection_manager import (
     TelnetCommandError,
     TelnetConnectionError,
 )
-from .const import DAM1_REGISTERS, MANUFACTURER, MODEL
+from .const import DAM1_REGISTERS, GATEWAY_ALARM_KEYS, MANUFACTURER, MODEL, SMART_ALARM_CODE
 from .helpers import log_debug
 from .room import COMFORT, ROOM_FLAG_KEYS, WINTER, RoomState
 
@@ -378,9 +378,16 @@ class FebosHPAPI:
 
     def _merge_dat(self, parsed: dict[str, str]) -> None:
         """Merge a parsed ``@dat`` response into ``self.data``."""
+        # Only report alarms present in the current gateway snapshot.
+        for key in (*GATEWAY_ALARM_KEYS, SMART_ALARM_CODE):
+            self.data.pop(key, None)
         for key, value in parsed.items():
             try:
-                if "energy" in key or "power" in key:
+                if key == SMART_ALARM_CODE or key in GATEWAY_ALARM_KEYS:
+                    alarm = int(value)
+                    if alarm in (0, 1) or (key == SMART_ALARM_CODE and alarm >= 0):
+                        self.data[key] = alarm
+                elif "energy" in key or "power" in key:
                     self.data[key] = round(float(value), 2)
                 elif key == "utc_time":
                     continue
@@ -531,9 +538,6 @@ class FebosHPAPI:
             "sold_energy_f1",
             "sold_energy_f2",
             "sold_energy_f3",
-            "alarm_1",
-            "alarm_2",
-            "power_alarm",
             "relay_state",
             "pwm_mode",
             "pr_ssv",
