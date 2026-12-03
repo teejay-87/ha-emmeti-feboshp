@@ -46,7 +46,21 @@
       }
     }
   },
+  "services": {
+    "set_daily_schedule": {
+      "name": "Programma giornaliero ambiente",
+      "description": "Salva e verifica entrambi gli orari locali sul FEBOS.",
+      "fields": {
+        "comfort_start": { "name": "Inizio comfort" },
+        "attenuation_start": { "name": "Inizio attenuazione" }
+      }
+    }
+  },
   "entity": {
+    "time": {
+      "comfort_start": { "name": "Inizio comfort" },
+      "attenuation_start": { "name": "Inizio attenuazione" }
+    },
     "binary_sensor": {
       "alarm_1": { "name": "Allarme esterno 1" },
       "alarm_2": { "name": "Allarme esterno 2" },
@@ -79,6 +93,7 @@
       }
     },
     "sensor": {
+      "dehumidifier_threshold": { "name": "Soglia deumidificazione" },
       "produced_power": { "name": "Potenza Prodotta" },
       "consumed_power": { "name": "Potenza Consumata" },
       "self_consumed_power": { "name": "Potenza Autoconsumata" },

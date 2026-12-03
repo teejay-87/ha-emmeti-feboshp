@@ -3,6 +3,7 @@
   "name": "Emmeti Febos HP",
   "codeowners": ["@teejay-87"],
   "config_flow": true,
+  "dependencies": ["http"],
   "documentation": "https://github.com/teejay-87/ha-emmeti-feboshp",
   "integration_type": "hub",
   "iot_class": "local_polling",

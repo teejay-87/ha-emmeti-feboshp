@@ -7,13 +7,14 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime, timedelta
+from datetime import time as clock_time
 import logging
 import time
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -43,6 +44,7 @@ from .const import (
 )
 from .helpers import log_debug, log_info, log_warning
 from .repairs import create_connection_issue, create_recovery_notification, delete_connection_issue
+from .room import ATTENUATION_START, COMFORT_START
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -150,6 +152,62 @@ class FebosHPCoordinator(DataUpdateCoordinator[bool]):
         self.config_entry.async_create_background_task(
             self.hass, self._async_confirm_room(self.api.room_write_generation), "FEBOS room readback"
         )
+
+    async def async_set_schedule(
+        self, comfort_start: clock_time | None = None, attenuation_start: clock_time | None = None
+    ) -> None:
+        """Apply one or both boundaries and verify each changed register before proceeding."""
+        async with self.api.hp_lock:
+            try:
+                await self._read_schedule()
+                target = self.api.schedule.copy()
+                for address, value in ((COMFORT_START, comfort_start), (ATTENUATION_START, attenuation_start)):
+                    if value is not None:
+                        if value.second or value.microsecond or value.tzinfo is not None:
+                            raise ServiceValidationError("Use a local time with whole minutes")
+                        target[address] = value.hour * 60 + value.minute
+                if target == self.api.schedule:
+                    return
+                if target[COMFORT_START] >= target[ATTENUATION_START]:
+                    raise ServiceValidationError("Comfort must start before attenuation")
+
+                # When moving the whole comfort window later, open its right edge first.
+                order = (COMFORT_START, ATTENUATION_START)
+                if target[COMFORT_START] >= self.api.schedule[ATTENUATION_START]:
+                    order = (ATTENUATION_START, COMFORT_START)
+                for address in order:
+                    if self.api.schedule[address] == target[address]:
+                        continue
+                    expected = {**self.api.schedule, address: target[address]}
+                    if self.is_paused:
+                        raise HomeAssistantError("FEBOS polling is paused")
+                    await self._write_schedule_time(address, target[address])
+                    if self.api.schedule != expected:
+                        raise HomeAssistantError("The schedule changed on the FEBOS during the update")
+            except ConnectionManagerError as err:
+                raise HomeAssistantError("Could not read the schedule from FEBOS") from err
+            finally:
+                self.async_update_listeners()
+
+    async def _read_schedule(self) -> None:
+        if self.is_paused:
+            raise HomeAssistantError("FEBOS polling is paused")
+        await self.api.read_room_settings()
+        if not self.api.schedule:
+            raise HomeAssistantError("FEBOS did not return valid schedule times")
+
+    async def _write_schedule_time(self, address: int, minutes: int) -> None:
+        """Check the device's actual value even if the command acknowledgement was lost."""
+        acknowledged = await self.api.set_hp_register(address, minutes)
+        for attempt in range(ROOM_CHECK_ATTEMPTS + 1):
+            if attempt:
+                await asyncio.sleep(ROOM_CHECK_INTERVAL)
+            await self._read_schedule()
+            if self.api.schedule[address] == minutes:
+                return
+            if not acknowledged:
+                break
+        raise HomeAssistantError(f"FEBOS did not confirm schedule register {address}")
 
     async def _async_confirm_room(self, generation: int) -> None:
         for _ in range(ROOM_CHECK_ATTEMPTS):

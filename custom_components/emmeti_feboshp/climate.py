@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import time
 from typing import Any
 
 from homeassistant.components.climate import ClimateEntity, ClimateEntityFeature, HVACMode
@@ -16,15 +17,19 @@ from homeassistant.components.climate.const import (
 from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import entity_platform, service
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from . import FebosHPConfigEntry
+from . import SCHEDULE_SCHEMA, FebosHPConfigEntry
 from .api import ROOM_CHECK_ATTEMPTS, ROOM_CHECK_INTERVAL
 from .const import DOMAIN
 from .coordinator import FebosHPCoordinator
-from .room import COMFORT, MAX_COMFORT, MIN_COMFORT, NIGHT, POWER, ROOM_FLAG_KEYS, WINTER, RoomState
+from .room import (
+    ATTENUATION_START, COMFORT, COMFORT_START, MAX_COMFORT, MIN_COMFORT, NIGHT,
+    POWER, ROOM_FLAG_KEYS, WINTER, RoomState,
+)
 
 PRESET_SCHEDULE = "schedule"
 
@@ -33,6 +38,10 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: FebosHPConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     """Register the thermostat, including when optional room data is temporarily missing."""
+    if not hasattr(service, "async_register_platform_entity_service"):
+        entity_platform.async_get_current_platform().async_register_entity_service(
+            "set_daily_schedule", SCHEDULE_SCHEMA, "async_set_daily_schedule"
+        )
     async_add_entities([FebosHPRoomClimate(entry.runtime_data.coordinator)])
 
 
@@ -124,12 +133,21 @@ class FebosHPRoomClimate(CoordinatorEntity[FebosHPCoordinator], ClimateEntity):
             profile = PRESET_COMFORT
         elif offset:
             profile = PRESET_SLEEP if night else PRESET_ECO
-        return {
+        attributes = {
+            "winter_mode": bool(room.winter),
             "target_temperature_pending": self.api.pending_room_target is not None,
             "temperature_profile": profile,
             "comfort_temperature_c": room.comfort / 10,
             "attenuation_c": room.attenuation / 10,
         }
+        if self.api.schedule:
+            attributes["comfort_start_minutes"] = self.api.schedule[COMFORT_START]
+            attributes["attenuation_start_minutes"] = self.api.schedule[ATTENUATION_START]
+        return attributes
+
+    async def async_set_daily_schedule(self, comfort_start: time, attenuation_start: time) -> None:
+        """Set the two device clock times together from a dashboard or automation."""
+        await self.coordinator.async_set_schedule(comfort_start, attenuation_start)
 
     async def _read_room(self) -> RoomState:
         await self.api.read_hp_data()

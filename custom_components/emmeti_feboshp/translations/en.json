@@ -46,7 +46,21 @@
       }
     }
   },
+  "services": {
+    "set_daily_schedule": {
+      "name": "Set daily room schedule",
+      "description": "Store and verify both local times on the FEBOS controller.",
+      "fields": {
+        "comfort_start": { "name": "Comfort start" },
+        "attenuation_start": { "name": "Setback start" }
+      }
+    }
+  },
   "entity": {
+    "time": {
+      "comfort_start": { "name": "Comfort start" },
+      "attenuation_start": { "name": "Setback start" }
+    },
     "binary_sensor": {
       "alarm_1": { "name": "External alarm 1" },
       "alarm_2": { "name": "External alarm 2" },
@@ -79,6 +93,7 @@
       }
     },
     "sensor": {
+      "dehumidifier_threshold": { "name": "Dehumidifier threshold" },
       "produced_power": { "name": "Power Produced" },
       "consumed_power": { "name": "Power Consumed" },
       "self_consumed_power": { "name": "Power Self-Consumed" },

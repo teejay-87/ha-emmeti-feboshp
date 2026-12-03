@@ -5,12 +5,16 @@ https://github.com/teejay-87/ha-emmeti-feboshp
 
 from dataclasses import dataclass
 import logging
+from pathlib import Path
 
+import voluptuous as vol
+
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryNotReady
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import config_validation as cv, device_registry as dr, service
 from homeassistant.helpers.device_registry import DeviceEntry
 
 from .const import (
@@ -31,8 +35,10 @@ from .helpers import log_debug, log_error, log_info
 _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS: list[Platform] = [
-    Platform.SENSOR, Platform.SWITCH, Platform.CLIMATE, Platform.BINARY_SENSOR,
+    Platform.SENSOR, Platform.SWITCH, Platform.CLIMATE, Platform.BINARY_SENSOR, Platform.TIME,
 ]
+
+SCHEDULE_SCHEMA = {vol.Required("comfort_start"): cv.time, vol.Required("attenuation_start"): cv.time}
 
 # The type alias needs to be suffixed with 'ConfigEntry'
 type FebosHPConfigEntry = ConfigEntry[RuntimeData]
@@ -43,6 +49,20 @@ class RuntimeData:
     """Class to hold your data."""
 
     coordinator: FebosHPCoordinator
+
+
+async def async_setup(hass: HomeAssistant, config: dict) -> bool:
+    """Expose the bundled dashboard resource and the paired schedule action."""
+    card = Path(__file__).with_name("frontend") / "febos-schedule-card.js"
+    await hass.http.async_register_static_paths([
+        StaticPathConfig(f"/{DOMAIN}/{card.name}", str(card), False)
+    ])
+    if hasattr(service, "async_register_platform_entity_service"):
+        service.async_register_platform_entity_service(
+            hass, DOMAIN, "set_daily_schedule", entity_domain=Platform.CLIMATE,
+            schema=SCHEDULE_SCHEMA, func="async_set_daily_schedule",
+        )
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, config_entry: FebosHPConfigEntry) -> bool:

@@ -104,6 +104,29 @@ the FEBOS app, including simultaneous faults. All appear under **Diagnostic** an
 automations when their state changes to `on`. They use the existing poll and become unavailable
 if their alarm field is missing or invalid, or while polling is paused.
 
+### Daily room schedule
+
+The device provides two editable time entities, **Comfort start** and **Setback start**.
+Both use the controller's local clock and apply every day, in both seasons. The existing
+`@DAM 2` poll reads the times, including changes made in the FEBOS app. The separate
+**Dehumidifier threshold** sensor shows C801 in °C below 30 and % above 30. At exactly
+30 it shows the value without a unit, as the manual leaves that boundary unspecified.
+
+To edit both times on one daily timeline, add the JavaScript module resource
+`/emmeti_feboshp/febos-schedule-card.js` in your dashboard resources and add a manual card.
+Replace the example entity ID with the room thermostat from your FEBOS device.
+
+```yaml
+type: custom:febos-schedule-card
+entity: climate.febos_room
+```
+
+Drag the two boundaries or enter exact times, then choose **Save**. The card calls
+`emmeti_feboshp.set_daily_schedule` once. The integration validates the pair, writes the
+changed boundaries in a valid order and checks each one against the device before continuing.
+If the second write fails, the first can already be in effect. The controller runs the saved
+schedule independently of Home Assistant.
+
 ### Room thermostat
 
 The room thermostat displays and sets the **effective room target** reported by the heat pump.

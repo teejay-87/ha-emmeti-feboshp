@@ -1,0 +1,18 @@
+set_daily_schedule:
+  name: Set daily room schedule
+  description: Store and verify the two local clock times on the FEBOS controller.
+  target:
+    entity:
+      integration: emmeti_feboshp
+      domain: climate
+  fields:
+    comfort_start:
+      name: Comfort start
+      required: true
+      selector:
+        time:
+    attenuation_start:
+      name: Attenuation start
+      required: true
+      selector:
+        time:

@@ -7,6 +7,7 @@ import logging
 from typing import Any, cast
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
+from homeassistant.const import PERCENTAGE, UnitOfTemperature
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import EntityCategory
@@ -60,7 +61,35 @@ async def async_setup_entry(
                 )
             )
 
-    async_add_entities(sensors)
+    async_add_entities([*sensors, FebosHPDehumidifierThreshold(coordinator)])
+
+
+class FebosHPDehumidifierThreshold(CoordinatorEntity[FebosHPCoordinator], SensorEntity):
+    """Configured C801 threshold. Its physical unit depends on the selected value."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "dehumidifier_threshold"
+
+    def __init__(self, coordinator: FebosHPCoordinator) -> None:
+        super().__init__(coordinator)
+        serial = str(coordinator.api.data["sn"])
+        self._attr_unique_id = f"{DOMAIN}_{serial}_dehumidifier_threshold"
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, serial)})
+
+    @property
+    def native_value(self) -> float | None:
+        return self.coordinator.api.dehumidifier_threshold
+
+    @property
+    def native_unit_of_measurement(self) -> str | None:
+        value = self.native_value
+        if value is None or value == 30:
+            return None  # The manual leaves exactly 30 unspecified.
+        return UnitOfTemperature.CELSIUS if value < 30 else PERCENTAGE
+
+    @property
+    def available(self) -> bool:
+        return super().available and not self.coordinator.is_paused and self.native_value is not None
 
 
 class FebosHPSensor(CoordinatorEntity[FebosHPCoordinator], SensorEntity):

@@ -30,7 +30,7 @@ from .connection_manager import (
 )
 from .const import DAM1_REGISTERS, GATEWAY_ALARM_KEYS, MANUFACTURER, MODEL, SMART_ALARM_CODE
 from .helpers import log_debug
-from .room import COMFORT, ROOM_FLAG_KEYS, WINTER, RoomState
+from .room import ATTENUATION_START, COMFORT, COMFORT_START, ROOM_FLAG_KEYS, WINTER, RoomState
 
 # Re-export the exception types so existing callers
 # (``coordinator``, ``config_flow``, tests) don't need to change imports.
@@ -83,6 +83,8 @@ class FebosHPAPI:
         self.connection_manager = ConnectionManager(host=host, port=port)
         self.hp_lock = asyncio.Lock()
         self.room: RoomState | None = None
+        self.schedule: dict[int, int] = {}
+        self.dehumidifier_threshold: float | None = None
         self.pending_room_target: PendingRoomTarget | None = None
         self.pending_room_flags: dict[int, PendingRoomFlag] = {}
         self.room_write_generation = 0
@@ -154,10 +156,12 @@ class FebosHPAPI:
             live = await self._command("@DAM 1")
         except (ConnectionUnavailableError, TelnetConnectionError, TelnetCommandError):
             self.room = None
+            self.schedule = {}
+            self.dehumidifier_threshold = None
             raise
         settings = {}
         try:
-            settings = await self._command("@DAM 2")
+            settings = await self.read_room_settings()
             season = self.pending_room_flags.get(WINTER)
             self.room = RoomState.from_registers(
                 live, settings, changing_season=season is not None and monotonic() < season.deadline
@@ -171,6 +175,29 @@ class FebosHPAPI:
             log_debug(_LOGGER, "read_hp_data", "Room settings unavailable", error=str(err))
         self._merge_dam1(live)
         self._reconcile_room_flags(live, settings)
+
+    async def read_room_settings(self) -> dict[str, str]:
+        """Read DAM 2 under hp_lock. The two clock registers are optional on older firmware."""
+        try:
+            settings = await self._command("@DAM 2")
+        except (ConnectionUnavailableError, TelnetConnectionError, TelnetCommandError):
+            self.schedule = {}
+            self.dehumidifier_threshold = None
+            raise
+        try:
+            raw_threshold = int(settings["16515"])  # C801, tenths of °C or percent
+            self.dehumidifier_threshold = raw_threshold / 10 if 50 <= raw_threshold <= 900 else None
+        except (KeyError, ValueError):
+            self.dehumidifier_threshold = None
+        self.schedule = {}
+        try:
+            start = int(settings[str(COMFORT_START)])
+            end = int(settings[str(ATTENUATION_START)])
+        except (KeyError, ValueError):
+            return settings
+        if 0 <= start <= end < 1440:
+            self.schedule = {COMFORT_START: start, ATTENUATION_START: end}
+        return settings
 
     async def set_room_flag(self, address: int, value: int) -> bool:
         """Keep an accepted flag visible to both climate and switch entities until readback."""
