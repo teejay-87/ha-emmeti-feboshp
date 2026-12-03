@@ -5,19 +5,28 @@ const labels = {
     start: "Inizio comfort", end: "Inizio attenuazione", save: "Salva", saving: "Salvataggio…",
     unavailable: "Orari FEBOS non disponibili", order: "L’inizio comfort deve precedere l’attenuazione.",
     confirmed: "Orari confermati dal FEBOS.", changed: "Orari aggiornati dal FEBOS. Verifica le modifiche.",
-    effect: "In attenuazione",
+    effect: "In attenuazione", invalidTime: "Inserisci un orario tra 00:00 e 23:59.",
   },
   en: {
     title: "Room schedule", comfort: "Comfort", eco: "Setback",
     start: "Comfort start", end: "Setback start", save: "Save", saving: "Saving…",
     unavailable: "FEBOS schedule unavailable", order: "Comfort must start before setback.",
     confirmed: "Times confirmed by FEBOS.", changed: "Times updated by FEBOS. Review your changes.",
-    effect: "During setback",
+    effect: "During setback", invalidTime: "Enter a time between 00:00 and 23:59.",
   },
 };
 
+const QUARTER = 15;
+const LAST_QUARTER = 24 * 60 - QUARTER;
+
 function formatTime(minutes) {
   return [Math.floor(minutes / 60), minutes % 60].map(n => String(n).padStart(2, "0")).join(":");
+}
+
+function parseTime(text) {
+  // Accept 20:30 and 2030 so numeric phone keyboards do not need a colon.
+  const match = /^([01]?\d|2[0-3]):?([0-5]\d)$/.exec(text);
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
 }
 
 class FebosScheduleCard extends HTMLElement {
@@ -56,9 +65,11 @@ class FebosScheduleCard extends HTMLElement {
     const ready = entity && !["unavailable", "unknown"].includes(entity.state) &&
       times.every(t => Number.isInteger(t) && t >= 0 && t < 1440) && times[0] <= times[1];
     if (!ready) {
+      this.editingField = null;
       this.base = null;
       this.draft = [null, null];
     } else if (!this.base || times.some((t, i) => t !== this.base[i])) {
+      this.editingField = null;
       const wasEditing = this.base && this.draft.some((t, i) => t !== this.base[i]);
       const matchesDraft = this.draft && times.every((t, i) => t === this.draft[i]);
       if (!matchesDraft) this.message = wasEditing && !this.busy ? this.words.changed : "";
@@ -89,7 +100,7 @@ class FebosScheduleCard extends HTMLElement {
         input[type=range]:focus-visible {z-index:1;outline:2px solid var(--primary-color)}
         .fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:16px 0 10px}
         label {display:grid;gap:4px;font-size:.875rem}
-        input[type=time] {min-width:0;padding:7px;color:inherit;background:var(--secondary-background-color);border:1px solid var(--divider-color);border-radius:6px;font:inherit}
+        .fields input {min-width:0;padding:7px;color:inherit;background:var(--secondary-background-color);border:1px solid var(--divider-color);border-radius:6px;font:inherit;font-variant-numeric:tabular-nums}
         button {border:0;border-radius:8px;padding:8px 16px;color:var(--text-primary-color,white);background:var(--primary-color);font:inherit;cursor:pointer}
         button:disabled {opacity:.5;cursor:default}
         .effect {margin:0 0 8px}
@@ -101,30 +112,55 @@ class FebosScheduleCard extends HTMLElement {
           <div class="key"><span>${w.comfort}</span><span>${w.eco}</span></div>
           <div class="bar">
             <div class="track"><div class="window"></div></div>
-            <input type="range" min="0" max="1439" step="1" aria-label="${w.start}">
-            <input type="range" min="0" max="1439" step="1" aria-label="${w.end}">
+            <input type="range" min="0" max="1439" step="15" aria-label="${w.start}">
+            <input type="range" min="0" max="1439" step="15" aria-label="${w.end}">
           </div>
           <div class="scale"><span>00:00</span><span>12:00</span><span>24:00</span></div>
           <div class="fields">
-            <label>${w.start}<input type="time" step="60"></label>
-            <label>${w.end}<input type="time" step="60"></label>
+            <label>${w.start}<input type="text" inputmode="numeric" placeholder="HH:MM" maxlength="5" autocomplete="off"></label>
+            <label>${w.end}<input type="text" inputmode="numeric" placeholder="HH:MM" maxlength="5" autocomplete="off"></label>
           </div>
           <p class="effect"></p>
         </div>
         <div class="actions"><span class="message" role="status"></span><button>${w.save}</button></div>
       </ha-card>`;
     this.ranges = [...this.shadowRoot.querySelectorAll("input[type=range]")];
-    this.times = [...this.shadowRoot.querySelectorAll("input[type=time]")];
-    this.ranges.forEach((input, i) => input.oninput = () => {
-      const limit = this.draft[1 - i];
-      const minutes = Number(input.value);
-      this.edit(i, limit == null ? minutes : i ? Math.max(minutes, limit + 1) : Math.min(minutes, limit - 1));
+    this.times = [...this.shadowRoot.querySelectorAll(".fields input")];
+    this.ranges.forEach((input, i) => {
+      input.oninput = () => this.moveSlider(i, Math.round(Number(input.value) / QUARTER));
+      input.onkeydown = event => {
+        const minute = Number(input.value);
+        if (["ArrowRight", "ArrowUp"].includes(event.key)) {
+          event.preventDefault();
+          this.moveSlider(i, Math.floor(minute / QUARTER) + 1);
+        } else if (["ArrowLeft", "ArrowDown"].includes(event.key)) {
+          event.preventDefault();
+          this.moveSlider(i, Math.ceil(minute / QUARTER) - 1);
+        }
+      };
     });
-    this.times.forEach((input, i) => input.oninput = () => {
-      const [h, m] = input.value.split(":").map(Number);
-      this.edit(i, input.value ? h * 60 + m : null);
+    this.times.forEach((input, i) => {
+      input.oninput = () => {
+        this.editingField = i;
+        this.edit(i, parseTime(input.value));
+      };
+      input.onblur = () => {
+        this.editingField = null;
+        if (this.draft[i] != null) input.value = formatTime(this.draft[i]);
+      };
     });
     this.shadowRoot.querySelector("button").onclick = () => this.save();
+  }
+
+  moveSlider(index, quarter) {
+    const [start, end] = this.draft;
+    const first = index === 1 && start != null ? (Math.floor(start / QUARTER) + 1) * QUARTER : 0;
+    const last = index === 0 && end != null ? (Math.ceil(end / QUARTER) - 1) * QUARTER : LAST_QUARTER;
+    if (first > last) {
+      this.update(); // No quarter fits on this side of the other boundary.
+      return;
+    }
+    this.edit(index, Math.max(first, Math.min(last, quarter * QUARTER)));
   }
 
   edit(index, value) {
@@ -141,10 +177,15 @@ class FebosScheduleCard extends HTMLElement {
     this.ranges.forEach((range, i) => {
       const value = this.draft[i];
       range.disabled = this.times[i].disabled = !this.base || !!this.busy;
-      range.value = value ?? this.base?.[i] ?? 0;
+      const position = value ?? this.base?.[i] ?? 0;
+      // Keep an exact manual/device time visible until this particular thumb is moved.
+      range.step = position % QUARTER ? "1" : String(QUARTER);
+      range.value = position;
       range.setAttribute("aria-valuetext", value == null ? "" : formatTime(value));
-      const time = value == null ? "" : formatTime(value);
-      if (this.times[i].value !== time) this.times[i].value = time;
+      const field = this.times[i];
+      field.setAttribute("aria-invalid", String(!!this.base && value == null));
+      if (!this.base) field.value = "";
+      else if (this.editingField !== i && value != null) field.value = formatTime(value);
     });
     const bar = el(".bar");
     bar.style.setProperty("--left", (100 * start / 1439) + "%");
@@ -158,7 +199,7 @@ class FebosScheduleCard extends HTMLElement {
         fmt.format(comfort + (winter ? -delta : delta)) + " °C";
     }
     el(".message").textContent = !this.base ? this.words.unavailable :
-      this.message || (!valid ? this.words.order : "");
+      this.message || (start == null || end == null ? this.words.invalidTime : !valid ? this.words.order : "");
     const button = el("button");
     button.disabled = !valid || !this.base || !!this.busy || this.draft.every((t,i) => t === this.base[i]);
     button.textContent = this.busy ? this.words.saving : this.words.save;

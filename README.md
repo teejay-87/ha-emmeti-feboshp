@@ -121,7 +121,8 @@ type: custom:febos-schedule-card
 entity: climate.febos_room
 ```
 
-Drag the two boundaries or enter exact times, then choose **Save**. The card calls
+Drag the two boundaries in 15-minute steps, or enter exact times in 24-hour format
+(`HH:MM`), then choose **Save**. The card calls
 `emmeti_feboshp.set_daily_schedule` once. The integration validates the pair, writes the
 changed boundaries in a valid order and checks each one against the device before continuing.
 If the second write fails, the first can already be in effect. The controller runs the saved
